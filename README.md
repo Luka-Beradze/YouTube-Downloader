@@ -30,3 +30,20 @@ On Windows x64 with Python 3.12 and Inno Setup 6 installed, run these commands i
     .\build.ps1
 
 The clean test downloads the dependencies into a temporary folder, checks reuse, and processes a locally generated test clip. The installer appears in output\YouTubeDownloader-Setup.exe. Run python app.py to develop without packaging.
+
+
+## Code signing policy
+
+**Version 1.0.0 is unsigned.** We are seeking approval from SignPath Foundation. The following attribution will apply only to releases signed through that program.
+
+> Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org/).
+
+[Luka Beradze](https://github.com/Luka-Beradze) is the maintainer, committer, reviewer and signing approver. External changes require review. Contributors with repository or signing access must use multi-factor authentication. Every release submitted for signing requires manual approval after review of the source, build and test results. Only the project's own installer is submitted. Third-party tools keep their upstream signatures and licenses.
+
+## Privacy policy
+
+The app runs locally and includes no analytics or developer-operated backend. The local server keeps current job details in memory and writes downloaded media to your PC. On startup it contacts GitHub if required tools are missing. Manually updating yt-dlp also contacts GitHub. When you request media, yt-dlp contacts YouTube and its content hosts. Those services receive your IP address and request details, including the requested media identifier for YouTube. See the [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) and [Google privacy policy](https://policies.google.com/privacy). Your browser and third-party tools may retain their own local history or caches.
+
+## License
+
+Project code is available under the [MIT License](LICENSE). Third-party components remain under their respective licenses.
