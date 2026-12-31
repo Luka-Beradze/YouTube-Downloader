@@ -48,7 +48,9 @@ jobs:
       - name: Validate installer metadata
         run: |
           $meta = (Get-Item output/YouTubeDownloader-Setup.exe).VersionInfo
-          if ($meta.ProductName -ne 'YouTube Downloader' -or $meta.ProductVersion -ne '1.0.0.0') { throw 'Unexpected installer identity' }
+          $version = @($meta.ProductMajorPart,$meta.ProductMinorPart,$meta.ProductBuildPart,$meta.ProductPrivatePart) -join '.'
+          Write-Host $meta.ProductName $version $meta.ProductVersion
+          if ($meta.ProductName -ne 'YouTube Downloader' -or $version -ne '1.0.0.0') { throw 'Unexpected installer identity' }
       - uses: actions/upload-artifact@v4
         with:
           name: installer
