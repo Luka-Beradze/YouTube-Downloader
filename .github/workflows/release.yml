@@ -5,10 +5,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,23 +45,46 @@ jobs:
           } finally { if (!$server.HasExited) { $server.Kill() } }
           $hash = (Get-FileHash output/YouTubeDownloader-Setup.exe).Hash
           "$hash  YouTubeDownloader-Setup.exe" | Set-Content output/SHA256SUMS.txt -Encoding ascii
+      - name: Validate installer metadata
+        run: |
+          $meta = (Get-Item output/YouTubeDownloader-Setup.exe).VersionInfo
+          if ($meta.ProductName -ne 'YouTube Downloader' -or $meta.ProductVersion -ne '1.0.0.0') { throw 'Unexpected installer identity' }
       - uses: actions/upload-artifact@v4
         with:
           name: installer
           path: output/*
-  release:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
+      - name: Upload installer for signing
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.SIGNPATH_ENABLED == 'true'
+        id: unsigned
+        uses: actions/upload-artifact@v4
         with:
-          name: installer
-      - name: Publish first release once
-        env:
-          GH_TOKEN: ${{ github.token }}
+          name: signing-input
+          path: output/YouTubeDownloader-Setup.exe
+          if-no-files-found: error
+      - name: SignPath request with manual approval
+        if: steps.unsigned.outcome == 'success'
+        uses: SignPath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+      - name: Verify publisher and calculate signed checksum
+        if: steps.unsigned.outcome == 'success'
         run: |
-          if ! gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create v1.0.0 YouTubeDownloader-Setup.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'YouTube Downloader 1.0.0 for Windows' --notes 'Download YouTubeDownloader-Setup.exe for Windows 10 or 11 x64. Run it and open the desktop shortcut. First launch checks and downloads missing tools. Internet access is required. The installer is unsigned.'
-          fi
+          $file = 'signed/YouTubeDownloader-Setup.exe'
+          $sig = Get-AuthenticodeSignature $file
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'CN=SignPath Foundation(,|$)' -or !$sig.TimeStamperCertificate) { throw 'Invalid signature, publisher or timestamp' }
+          $hash = (Get-FileHash $file).Hash
+          "$hash  YouTubeDownloader-Setup.exe" | Set-Content signed/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        if: steps.unsigned.outcome == 'success'
+        with:
+          name: verified-signed-installer
+          path: signed/*
+          if-no-files-found: error
