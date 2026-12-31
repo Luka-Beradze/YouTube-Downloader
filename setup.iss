@@ -1,4 +1,7 @@
 [Setup]
+VersionInfoProductName=YouTube Downloader
+VersionInfoProductVersion=1.0.0.0
+VersionInfoVersion=1.0.0.0
 AppId=LukaBeradze.YouTubeDownloader
 AppName=YouTube Downloader
 AppVersion=1.0.0
